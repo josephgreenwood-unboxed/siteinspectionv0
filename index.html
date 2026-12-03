@@ -934,7 +934,11 @@
     // ---------- Add cases (start page) ----------
     var baseTitle = 'Add cases – Building control';
     function normalise(raw) {
-      // No strict format: councils use different references. Just tidy case and spaces.
+      // No strict format: councils use different references. Ignore case, spaces and punctuation,
+      // so "bc2026004", "bc 2026 004" and "BC/2026/004" all find BC-2026-004.
+      var key = function (x) { return x.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+      var k = key(raw);
+      for (var id in CASES) if (key(id) === k) return id;
       return raw.trim().toUpperCase().replace(/\s+/g, '-').replace(/-+/g, '-');
     }
     function showError(message) {
