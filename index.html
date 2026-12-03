@@ -286,8 +286,8 @@
   .viewer__close:focus { outline: 3px solid transparent; background: var(--focus); color: var(--focus-text); box-shadow: 0 4px 0 var(--focus-text); }
   .viewer__close:focus svg { filter: none; }
   .viewer__main { position: relative; min-height: 0; }
-  .viewer__stage { touch-action: none; height: 100%; overflow-x: hidden; overflow-y: auto; display: flex; align-items: safe center; justify-content: center; padding: 0 0 16px; box-sizing: border-box; }
-  .viewer__img { width: calc(100% - 48px); height: auto; margin: auto 0; flex-shrink: 0; display: block; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4); transition: opacity 0.15s ease; }
+  .viewer__stage { touch-action: none; height: 100%; overflow: hidden; display: flex; align-items: safe center; justify-content: center; padding: 0 0 16px; box-sizing: border-box; }
+  .viewer__img { max-width: none; max-height: none; margin: auto 0; flex-shrink: 0; display: block; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4); transition: opacity 0.15s ease; }
   .viewer__img--fading { opacity: 0.3; }
   .viewer__gallery { display: flex; gap: 10px; justify-content: safe center; overflow-x: auto; padding: 10px 24px 24px; opacity: 0; transition: opacity 0.2s ease; }
   .viewer__gallery[hidden] { display: none; }
@@ -702,8 +702,17 @@
         if (!b.width || !b.height) return 'none';
         return 'translate(' + (a.left + a.width / 2 - (b.left + b.width / 2)) + 'px,' + (a.top + a.height / 2 - (b.top + b.height / 2)) + 'px) scale(' + (a.width / b.width) + ',' + (a.height / b.height) + ')';
       }
+      // Scale the photo to fit the space available: as wide as it can be (24px either side) without being taller than the space
+      function fit() {
+        if (!img.naturalWidth) return;
+        var w = stage.clientWidth - 48, h = stage.clientHeight - 16;
+        var k = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+        img.style.width = Math.max(1, Math.floor(img.naturalWidth * k)) + 'px';
+        img.style.height = Math.max(1, Math.floor(img.naturalHeight * k)) + 'px';
+      }
+      window.addEventListener('resize', function () { if (dlg.open) fit(); });
       function whenLoaded(fn) {
-        if (img.complete && img.naturalWidth) fn(); else img.onload = function () { img.onload = null; fn(); };
+        if (img.complete && img.naturalWidth) { fit(); fn(); } else img.onload = function () { img.onload = null; fit(); fn(); };
       }
 
       function show(i, animate) {
@@ -1044,13 +1053,11 @@
       }
       typeSelect.addEventListener('change', syncOther);
 
-      // Last inspection type saved on each case, used as the default for the next observation
-      var LAST_KEY = 'bc-prototype-last-type';
+      // Last inspection type saved during this site inspection, used as the default for the next observation.
+      // Cleared when a new inspection starts, so every inspection opens on "Select an inspection type".
       var lastType = {};
-      try { lastType = JSON.parse(localStorage.getItem(LAST_KEY)) || {}; } catch (e) { lastType = {}; }
       function setLastType(caseId, val) {
         if (val) lastType[caseId] = val; else delete lastType[caseId];
-        try { localStorage.setItem(LAST_KEY, JSON.stringify(lastType)); } catch (e) { /* storage unavailable: default lasts until reload */ }
       }
       function rememberType(o) { setLastType(currentCase, { type: o.types[0], other: o.types[0] === 'Other' ? o.other : '' }); }
 
@@ -1287,7 +1294,7 @@
         fullTypes: function (o) { return o.types.map(function (t) { return t === 'Other' && o.other ? o.other : t; }).join(', '); },
         photoText: photoText,
         editFromReport: function (id) { s.returnToReport = true; location.hash = 'site-inspection'; setTimeout(function () { startEdit(id); }, 0); },
-        reset: function () { s.obs = []; s.editingId = null; s.returnToReport = false; hideInset(); writeForm(null); setEditing(null); },
+        reset: function () { lastType = {}; s.obs = []; s.editingId = null; s.returnToReport = false; hideInset(); writeForm(null); setEditing(null); },
         loadDemo: function () {
           s.obs = [
             { id: s.nextId++, time: '12:02', open: true, photos: [PHOTO, PHOTO], types: ['Structure'], other: '',
