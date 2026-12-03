@@ -634,17 +634,17 @@
       // Usability test scenario: 8 Elm Road, single-storey rear extension. Builder: Mark. Handed over from Dave.
       'BC-2026-004': [
         { date: '25 November 2026', observations: [
-          { title: 'Structural steelwork', time: '10:15', photos: ['Beam', 'Padstone'],
+          { title: 'Structural steelwork', time: '10:15', photos: [{ alt: 'Beam', src: 'photos/steelwork-beam.jpg' }, { alt: 'Steel frame over the extension', src: 'photos/steelwork-frame.jpg' }],
             notes: 'Beam in over the new opening, sitting on padstones. Engineer\u2019s calculations haven\u2019t been received. Told builder not to plaster around the beam until the calculations are approved.' },
-          { title: 'Drains tested', time: '10:40', photos: ['Pipe', 'Inspection chamber'],
+          { title: 'Drains tested', time: '10:40', photos: [{ alt: 'Inspection chamber', src: 'photos/drainage-chamber.jpg' }],
             notes: 'Air test failed. Builder to find and fix the leak, then retest before backfilling.' }
         ]},
         { date: '11 November 2026', observations: [
-          { title: 'Damp proof course, Oversite', time: '14:05', photos: ['DPC', 'DPM'],
+          { title: 'Damp proof course, Oversite', time: '14:05', photos: [{ alt: 'DPC', src: 'photos/substructure-dpc.jpg' }],
             notes: 'DPC laid and lapped into the existing DPC. DPM down. OK to continue.' }
         ]},
         { date: '4 November 2026', observations: [
-          { title: 'Excavation for foundations', time: '09:30', photos: ['Trench', 'Tape measure'],
+          { title: 'Excavation for foundations', time: '09:30', photos: [{ alt: 'Trench', src: 'photos/foundations-trench.jpg' }],
             notes: 'Trenches excavated to 1m deep, down to firm clay. OK to pour.' }
         ]}
       ],
@@ -880,14 +880,16 @@
           content = '<div class="observation"><p class="reason-label">Reason recorded</p><p class="reason">' + esc(v.reason) + '</p></div>';
         } else {
           content = v.observations.map(function (o, j) {
-            // photos is either a count or a list of labels (used as alt text)
-            var labels = Array.isArray(o.photos) ? o.photos : null;
+            // photos is either a count, or a list of labels (used as alt text) or { alt, src } for a real photo
+            var list = Array.isArray(o.photos) ? o.photos : null;
+            var labels = list && list.map(function (x) { return typeof x === 'string' ? x : x.alt; });
+            var srcs = list && list.map(function (x) { return typeof x === 'string' ? PHOTO : x.src; });
             var n = labels ? labels.length : o.photos;
             var thumbs = '';
             for (var k = 0; k < n; k++) {
               var cap = (labels ? labels[k] + ', photo ' : 'Photo ') + (k + 1) + ' of ' + n + ', recorded at ' + o.time;
               thumbs += labels
-                ? '<button type="button" class="thumb" data-photo="' + PHOTO + '" data-caption="' + esc(cap) + '"><span class="visually-hidden">Expand photo: </span><img src="' + PHOTO + '" alt="' + esc(labels[k]) + '"></button>'
+                ? '<button type="button" class="thumb" data-photo="' + srcs[k] + '" data-caption="' + esc(cap) + '"><span class="visually-hidden">Expand photo: </span><img src="' + srcs[k] + '" alt="' + esc(labels[k]) + '"></button>'
                 : '<button type="button" class="thumb" data-photo="' + PHOTO + '" data-caption="' + cap + '" aria-label="Expand photo ' + (k + 1) + ' of ' + n + ', recorded at ' + o.time + '"><img src="' + PHOTO + '" alt=""></button>';
             }
             return '<div class="observation">' +
