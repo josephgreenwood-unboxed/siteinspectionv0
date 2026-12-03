@@ -172,6 +172,20 @@
   .textarea--error { border-color: var(--error); }
   .textarea--error:focus { border-color: var(--input-border); }
   .form-group--tight { margin-bottom: var(--rs-7); }
+  /* GOV.UK Select */
+  .select {
+    box-sizing: border-box; display: block; min-width: 11.5em; max-width: 100%; height: 40px; margin: 0; padding: 5px 40px 5px 5px;
+    border: 2px solid var(--input-border); border-radius: 0;
+    background-color: var(--body-background); color: var(--text);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 12'%3E%3Cpath d='M1.4 0 10 8.6 18.6 0 20 1.4l-10 10-10-10z' fill='%230b0c0c'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center; background-size: 18px 11px;
+    font: inherit; font-size: 19px; line-height: 25px;
+    -webkit-appearance: none; appearance: none; cursor: pointer;
+  }
+  .select:focus { outline: 3px solid var(--focus); outline-offset: 0; box-shadow: inset 0 0 0 2px var(--input-border); }
+  .select--error { border-color: var(--error); }
+  .select--error:focus { border-color: var(--input-border); }
+  .conditional--select { margin-top: 15px; }
 
   /* Buttons */
   .button {
@@ -453,11 +467,10 @@
           <div class="photo-list" id="photo-list" hidden></div>
 
           <div class="field-group" id="types-group">
-            <fieldset class="fieldset" id="types-fieldset">
-              <legend class="legend">Inspection type</legend>
-              <p class="error-message" id="types-error" hidden><span class="visually-hidden">Error: </span>Select at least one inspection type</p>
-              <div id="types"></div>
-            </fieldset>
+            <label class="label" for="inspection-type">Inspection type</label>
+            <p class="error-message" id="types-error" hidden><span class="visually-hidden">Error: </span>Select an inspection type</p>
+            <select class="select" id="inspection-type" name="inspectionType" aria-controls="other-conditional" aria-expanded="false"></select>
+            <div class="conditional conditional--select" id="other-conditional" hidden><div class="field-group" id="other-group"><label class="label" for="other-text">Give details</label><p class="error-message" id="other-error" hidden><span class="visually-hidden">Error: </span>Enter the other inspection type</p><input class="input" id="other-text" type="text"></div></div>
           </div>
 
           <div id="save-row"><button type="button" class="button" id="save-obs">Save observation</button></div>
@@ -703,8 +716,8 @@
     }
 
     var CaseList = (function () {
-      var KEY = 'bc-prototype-cases';
-      var DEFAULT = ['BC-2026-004', 'BC-2026-005', 'BC-2026-006', 'BC-2026-007'];
+      var KEY = 'bc-prototype-cases-v2';
+      var DEFAULT = ['BC-2026-005', 'BC-2026-006', 'BC-2026-007'];
       var list;
       try { var raw = localStorage.getItem(KEY); list = raw ? JSON.parse(raw) : DEFAULT.slice(); } catch (e) { list = DEFAULT.slice(); }
       if (!Array.isArray(list)) list = DEFAULT.slice();
@@ -786,26 +799,31 @@
 
     // ---------- Site inspection ----------
     var Site = (function () {
-      var TYPES = ['Excavation for foundations', 'Foundation concrete', 'Oversite', 'Damp proof course', 'Drains laid', 'Drains tested', 'Structural elements', 'Floor and roof structure', 'Insulation and fire stopping', 'Completion', 'Other'];
-      var TICK = '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M8.9999 16.2L4.7999 12L3.3999 13.4L8.9999 19L20.9999 6.99998L19.5999 5.59998L8.9999 16.2Z" fill="#0B0C0C"/></svg>';
+      var TYPES = ['Site meeting', 'Commencement', 'Excavations', 'Foundations', 'Drainage', 'Substructure (oversite, DPM, DPC)', 'Structure', 'Steelwork', 'Roof', 'Cladding', 'Insulation', 'Fire stopping/fire protection', 'First-fix and pre-plaster', 'Completion', 'Additional inspection/recheck', 'Other'];
       var $ = function (id) { return document.getElementById(id); };
       var s = { obs: [], editingId: null, photos: [], undo: null, nextId: 1 };
 
-      // Build checkboxes once
-      var typesEl = $('types');
-      typesEl.innerHTML = TYPES.map(function (t, i) {
-        var id = 'type-' + i;
-        var item = '<div class="cb-item"><input class="cb-input" type="checkbox" id="' + id + '" value="' + t + '"' + (t === 'Other' ? ' aria-controls="other-conditional" aria-expanded="false"' : '') + '><span class="cb-box" aria-hidden="true">' + TICK + '</span><label class="cb-label" for="' + id + '">' + t + '</label></div>';
-        if (t === 'Other') {
-          item += '<div class="conditional" id="other-conditional" hidden><div class="field-group" id="other-group"><label class="label" for="other-text">Give details</label><p class="error-message" id="other-error" hidden><span class="visually-hidden">Error: </span>Enter the other inspection type</p><input class="input" id="other-text" type="text"></div></div>';
-        }
-        return item;
+      // Build select options once
+      var typeSelect = $('inspection-type');
+      typeSelect.innerHTML = '<option value="">Select an inspection type</option>' + TYPES.map(function (t) {
+        return '<option value="' + t + '">' + t + '</option>';
       }).join('');
-      var otherBox = $('type-' + (TYPES.length - 1));
-      otherBox.addEventListener('change', function () {
-        $('other-conditional').hidden = !otherBox.checked;
-        otherBox.setAttribute('aria-expanded', otherBox.checked ? 'true' : 'false');
-      });
+      function syncOther() {
+        var on = typeSelect.value === 'Other';
+        $('other-conditional').hidden = !on;
+        typeSelect.setAttribute('aria-expanded', on ? 'true' : 'false');
+      }
+      typeSelect.addEventListener('change', syncOther);
+
+      // Last inspection type saved on each case, used as the default for the next observation
+      var LAST_KEY = 'bc-prototype-last-type';
+      var lastType = {};
+      try { lastType = JSON.parse(localStorage.getItem(LAST_KEY)) || {}; } catch (e) { lastType = {}; }
+      function setLastType(caseId, val) {
+        if (val) lastType[caseId] = val; else delete lastType[caseId];
+        try { localStorage.setItem(LAST_KEY, JSON.stringify(lastType)); } catch (e) { /* storage unavailable: default lasts until reload */ }
+      }
+      function rememberType(o) { setLastType(currentCase, { type: o.types[0], other: o.types[0] === 'Other' ? o.other : '' }); }
 
       function photoText(n) { return n === 0 ? 'No photos' : n === 1 ? '1 photo' : n + ' photos'; }
       function esc(x) { return String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -818,15 +836,16 @@
 
       // ----- form read / write -----
       function readForm() {
-        var types = TYPES.filter(function (t, i) { return $('type-' + i).checked; });
+        var types = typeSelect.value ? [typeSelect.value] : [];
         return { notes: $('notes').value.trim(), types: types, other: $('other-text').value.trim(), photos: s.photos.slice() };
       }
       function writeForm(d) {
         $('notes').value = d ? d.notes : '';
-        TYPES.forEach(function (t, i) { $('type-' + i).checked = d ? d.types.indexOf(t) !== -1 : false; });
-        $('other-text').value = d ? (d.other || '') : '';
-        $('other-conditional').hidden = !otherBox.checked;
-        otherBox.setAttribute('aria-expanded', otherBox.checked ? 'true' : 'false');
+        var def = !d && lastType[currentCase];
+        if (def && TYPES.indexOf(def.type) === -1) def = null;
+        typeSelect.value = d && d.types.length ? d.types[0] : (def ? def.type : '');
+        $('other-text').value = d ? (d.other || '') : (def ? def.other || '' : '');
+        syncOther();
         s.photos = d ? d.photos.slice() : [];
         autoGrowAll();
         clearErrors();
@@ -842,10 +861,11 @@
         setGroupError('notes-group', 'notes-error', false);
         $('notes').classList.remove('textarea--error');
         setGroupError('types-group', 'types-error', false);
+        typeSelect.classList.remove('select--error');
         setGroupError('other-group', 'other-error', false);
         $('other-text').classList.remove('input--error');
         $('notes').removeAttribute('aria-describedby');
-        $('types-fieldset').removeAttribute('aria-describedby');
+        typeSelect.removeAttribute('aria-describedby');
         $('other-text').removeAttribute('aria-describedby');
       }
       function validate(d) {
@@ -859,8 +879,9 @@
         }
         if (!d.types.length) {
           setGroupError('types-group', 'types-error', true);
-          $('types-fieldset').setAttribute('aria-describedby', 'types-error');
-          first = first || $('type-0');
+          typeSelect.classList.add('select--error');
+          typeSelect.setAttribute('aria-describedby', 'types-error');
+          first = first || typeSelect;
         } else if (d.types.indexOf('Other') !== -1 && !d.other) {
           setGroupError('other-group', 'other-error', true);
           $('other-text').classList.add('input--error');
@@ -981,10 +1002,13 @@
         if (!validate(d)) return;
         var o = { id: s.nextId++, notes: d.notes, types: d.types, other: d.other, photos: d.photos, time: now(), open: false };
         s.obs.unshift(o);
+        var prevType = lastType[currentCase] || null;
+        rememberType(o);
         writeForm(null);
         renderSaved();
         showInset('Saved', 'green', heading(o), 'Undo saving', function () {
           s.obs.splice(indexOf(o.id), 1);
+          setLastType(currentCase, prevType);
           hideInset();
           writeForm(o);
           renderSaved();
@@ -998,6 +1022,7 @@
         if (!validate(d)) return;
         var o = find(s.editingId);
         o.notes = d.notes; o.types = d.types; o.other = d.other; o.photos = d.photos;
+        rememberType(o);
         writeForm(null);
         setEditing(null);
         showInset('Updated', 'green', heading(o), '', null);
@@ -1035,13 +1060,14 @@
         reset: function () { s.obs = []; s.editingId = null; s.returnToReport = false; hideInset(); writeForm(null); setEditing(null); },
         loadDemo: function () {
           s.obs = [
-            { id: s.nextId++, time: '12:02', open: true, photos: [PHOTO, PHOTO], types: ['Structural elements', 'Floor and roof structure', 'Other'], other: 'Materials storage',
+            { id: s.nextId++, time: '12:02', open: true, photos: [PHOTO, PHOTO], types: ['Structure'], other: '',
               notes: 'Steel beam for the kitchen opening is on site, but no structural engineer\u2019s calculations have been provided. Calculations needed before the beam is installed. Joist hangers on the first floor are the correct type. Insulation boards stored uncovered next to the skip, so asked builder to cover them.' },
-            { id: s.nextId++, time: '11:45', open: false, photos: [PHOTO, PHOTO], types: ['Damp proof course'], other: '',
+            { id: s.nextId++, time: '11:45', open: false, photos: [PHOTO, PHOTO], types: ['Substructure (oversite, DPM, DPC)'], other: '',
               notes: 'Existing DPC visible 150mm above ground level on rear wall. New DPC to be lapped into it at the junction.' },
-            { id: s.nextId++, time: '11:32', open: false, photos: [PHOTO, PHOTO, PHOTO], types: ['Drains laid', 'Drains tested'], other: '',
+            { id: s.nextId++, time: '11:32', open: false, photos: [PHOTO, PHOTO, PHOTO], types: ['Drainage'], other: '',
               notes: 'Rodding access missing at change of direction near kitchen. Air test passed on new run. Builder to add access chamber before backfilling.' }
           ];
+          rememberType(s.obs[0]);
           s.editingId = null; hideInset(); writeForm(null); setEditing(null);
         },
         render: function () { renderSaved(); renderPhotos(); }
