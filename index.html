@@ -265,6 +265,39 @@
   .thumb { width: 60px; height: 60px; display: block; padding: 0; border: 0; background: none; cursor: pointer; }
   .thumb img { width: 60px; height: 60px; object-fit: cover; display: block; }
   .thumb:focus { outline: 3px solid var(--focus); outline-offset: 0; box-shadow: 0 0 0 6px var(--focus-text); }
+  .thumb:focus:not(:focus-visible) { outline: none; box-shadow: none; }
+  .photo-row .thumb { flex-shrink: 0; }
+
+  /* Expanded photo viewer: the photo grows out of its thumbnail into the middle of the screen */
+  .viewer { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; overflow: hidden; color: var(--inverse-text); }
+  .viewer[open] { display: grid; grid-template-rows: 72px minmax(0, 1fr) auto; }
+  .viewer::backdrop { background: rgba(11, 12, 12, 0); transition: background 0.25s ease; }
+  .viewer--shown::backdrop { background: rgba(11, 12, 12, calc(0.6 * var(--dim, 1))); }
+  .viewer--dragging::backdrop { transition: none; }
+  .viewer--dragging .viewer__top, .viewer--dragging .viewer__gallery { opacity: var(--dim, 1); transition: none; }
+  .viewer__top { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 0 24px; opacity: 0; transition: opacity 0.2s ease; }
+  .viewer__count { margin: 0; font-size: 19px; line-height: 25px; font-weight: 700; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
+  .viewer__close {
+    margin: 0 0 0 auto; width: 48px; height: 48px; padding: 0; display: flex; align-items: center; justify-content: center;
+    border: 0; border-radius: 0; background: transparent; color: var(--inverse-text); cursor: pointer;
+  }
+  .viewer__close svg { width: 28px; height: 28px; display: block; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6)); }
+  .viewer__close:hover { background: rgba(255, 255, 255, 0.15); }
+  .viewer__close:focus { outline: 3px solid transparent; background: var(--focus); color: var(--focus-text); box-shadow: 0 4px 0 var(--focus-text); }
+  .viewer__close:focus svg { filter: none; }
+  .viewer__main { position: relative; min-height: 0; }
+  .viewer__stage { touch-action: none; height: 100%; overflow-x: hidden; overflow-y: auto; display: flex; align-items: safe center; justify-content: center; padding: 0 0 16px; box-sizing: border-box; }
+  .viewer__img { width: calc(100% - 48px); height: auto; margin: auto 0; flex-shrink: 0; display: block; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4); transition: opacity 0.15s ease; }
+  .viewer__img--fading { opacity: 0.3; }
+  .viewer__gallery { display: flex; gap: 10px; justify-content: safe center; overflow-x: auto; padding: 10px 24px 24px; opacity: 0; transition: opacity 0.2s ease; }
+  .viewer__gallery[hidden] { display: none; }
+  .viewer__thumb { flex-shrink: 0; width: 60px; height: 60px; padding: 0; margin: 0; border: 0; background: none; cursor: pointer; opacity: 0.6; outline: 3px solid transparent; outline-offset: 2px; }
+  .viewer__thumb img { width: 60px; height: 60px; object-fit: cover; display: block; }
+  .viewer__thumb:hover { opacity: 1; }
+  .viewer__thumb[aria-current="true"] { opacity: 1; outline-color: var(--inverse-text); }
+  .viewer__thumb:focus { opacity: 1; outline: 3px solid var(--focus); outline-offset: 0; box-shadow: 0 0 0 6px var(--focus-text); }
+  .viewer--shown .viewer__top, .viewer--shown .viewer__gallery { opacity: 1; }
+  .thumb { cursor: zoom-in; }
   .reason { margin: 0; }
   .reason-label { margin: 0 0 5px; font-weight: 700; }
 
@@ -526,6 +559,17 @@
   </main>
 </div>
 
+<dialog class="viewer" id="photo-viewer" aria-label="Photo">
+  <div class="viewer__top">
+    <p class="visually-hidden" id="viewer-count" aria-live="polite"></p>
+    <button type="button" class="viewer__close" id="viewer-close"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z" fill="currentColor"/></svg><span class="visually-hidden">Close photo</span></button>
+  </div>
+  <div class="viewer__main">
+    <div class="viewer__stage" id="viewer-stage"><img class="viewer__img" id="viewer-img" src="" alt=""></div>
+  </div>
+  <div class="viewer__gallery" id="viewer-gallery" role="group" aria-label="All photos"></div>
+</dialog>
+
 <template id="chevron-tpl">
   <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M9.99998 16.6667C6.32498 16.6667 3.33331 13.675 3.33331 10C3.33331 6.32501 6.32498 3.33334 9.99998 3.33334C13.675 3.33334 16.6666 6.32501 16.6666 10C16.6666 13.675 13.675 16.6667 9.99998 16.6667ZM9.99998 18.3333C14.6 18.3333 18.3333 14.6 18.3333 10C18.3333 5.40001 14.6 1.66668 9.99998 1.66668C5.39998 1.66668 1.66665 5.40001 1.66665 10C1.66665 14.6 5.39998 18.3333 9.99998 18.3333ZM9.99998 7.50001L13.3333 10.8333L6.66665 10.8333L9.99998 7.50001Z" fill="currentColor"/></svg>
 </template>
@@ -587,21 +631,22 @@
     var PHOTO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHgAAAB4CAYAAAA5ZDbSAAAACXBIWXMAABYlAAAWJQFJUiTwAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAOdEVYdFNvZnR3YXJlAEZpZ21hnrGWYwAAAY1JREFUeAHt2TGqg1AURdFnCGjn/IepldqYEZhaNmu1+afa+OBzp+u67vHgOI5xnufTz2Nd12H77u1nkCZwnMBxAscJHCdw3LTv+/33D6bp8bf7voftu7fff/9DLcsy5nl+/H3bNtuXbz3RcQLHCRwncJzAcQLHTc6F7a0vOE7gOIHjBI4TOE7gOOfC+Na5ML71RMcJHCdwnMBxAscJHOdcGN/6guMEjhM4TuA4geMEjnMujG+dC+NbT3ScwHECxwkcJ3CcwHHOhfGtLzhO4DiB4wSOEzhO4DjnwvjWuTC+9UTHCRwncJzAcQLHCRznXBjf+oLjBI4TOE7gOIHjBI5zLoxvnQvjW090nMBxAscJHCdwnMBxzoXxrS84TuA4geMEjhM4TuA458L41rkwvvVExwkcJ3CcwHECxwkc51wY3/qC4wSOEzhO4DiB4wSOcy6Mb50L41tPdJzAcQLHCRwncJzAcc6F8a0vOE7gOIHjBI4TOE7gOOfC+Na5ML71RMcJHCdwnMBxAscJHPcDlYomnp6cFXwAAAAASUVORK5CYII=';
 
     var CASES = {
+      // Usability test scenario: 8 Elm Road, single-storey rear extension. Builder: Mark. Handed over from Dave.
       'BC-2026-004': [
-        { date: '21 October 2026', open: true, observations: [
-          { title: 'Excavation for foundations', time: '10:48', photos: 1,
-            notes: 'Trench depth at rear wall measured at 750mm. Approved drawings show 1000mm because of the oak tree in the neighbouring garden. Told builder not to pour concrete until trench is deepened and re-inspected.' },
-          { title: 'Drains laid, Drains tested', time: '11:32', photos: 2,
-            notes: 'Rodding access missing at change of direction near kitchen. Builder to add access chamber before backfilling.' }
+        { date: '25 November 2026', observations: [
+          { title: 'Structural steelwork', time: '10:15', photos: ['Beam', 'Padstone'],
+            notes: 'Beam in over the new opening, sitting on padstones. Engineer\u2019s calculations haven\u2019t been received. Told builder not to plaster around the beam until the calculations are approved.' },
+          { title: 'Drains tested', time: '10:40', photos: ['Pipe', 'Inspection chamber'],
+            notes: 'Air test failed. Builder to find and fix the leak, then retest before backfilling.' }
         ]},
-        { date: '14 October 2026', observations: [
-          { title: 'Oversite', time: '10:15', photos: 2,
-            notes: 'Topsoil and vegetation cleared across the full footprint. Hardcore stored on site ready for oversite fill.' },
-          { title: 'Damp proof course', time: '10:40', photos: 0,
-            notes: 'Blockwork below DPC still in progress. Asked builder to call before the DPC is laid.' }
+        { date: '11 November 2026', observations: [
+          { title: 'Damp proof course, Oversite', time: '14:05', photos: ['DPC', 'DPM'],
+            notes: 'DPC laid and lapped into the existing DPC. DPM down. OK to continue.' }
         ]},
-        { date: '30 September 2026', notCarriedOut: true,
-          reason: 'Arrived at 9:15. Front gate was locked and nobody was on site. Called the site contact twice with no answer and left a voicemail asking them to rebook.' }
+        { date: '4 November 2026', observations: [
+          { title: 'Excavation for foundations', time: '09:30', photos: ['Trench', 'Tape measure'],
+            notes: 'Trenches excavated to 1m deep, down to firm clay. OK to pour.' }
+        ]}
       ],
       'BC-2026-005': [],
       'BC-2026-006': [],
@@ -638,6 +683,182 @@
       bannerBody: document.getElementById('banner-body')
     };
     var chevron = document.getElementById('chevron-tpl').innerHTML;
+
+    // ---------- Expand a photo ----------
+    (function () {
+      var $ = function (id) { return document.getElementById(id); };
+      var dlg = $('photo-viewer'), img = $('viewer-img'), stage = $('viewer-stage'), gallery = $('viewer-gallery');
+      var count = $('viewer-count');
+      var group = [], index = 0, closing = false;
+      var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+      var EASE = 'cubic-bezier(0.2, 0, 0, 1)';
+
+      function current() { return group[index]; }
+      function onPage(el) { return el && document.body.contains(el) && el.getClientRects().length; }
+
+      // Transform that makes the big photo sit exactly over a thumbnail on the page
+      function fromThumb(t) {
+        var a = t.getBoundingClientRect(), b = img.getBoundingClientRect();
+        if (!b.width || !b.height) return 'none';
+        return 'translate(' + (a.left + a.width / 2 - (b.left + b.width / 2)) + 'px,' + (a.top + a.height / 2 - (b.top + b.height / 2)) + 'px) scale(' + (a.width / b.width) + ',' + (a.height / b.height) + ')';
+      }
+      function whenLoaded(fn) {
+        if (img.complete && img.naturalWidth) fn(); else img.onload = function () { img.onload = null; fn(); };
+      }
+
+      function show(i, animate) {
+        index = (i + group.length) % group.length;
+        var t = current(), many = group.length > 1;
+        var swap = function () {
+          img.onload = null;
+          img.src = t.getAttribute('data-photo');
+          img.alt = t.getAttribute('data-caption');
+          stage.scrollTop = 0;
+          whenLoaded(function () { img.classList.remove('viewer__img--fading'); });
+        };
+        if (animate && !reduce.matches) { img.classList.add('viewer__img--fading'); setTimeout(swap, 120); } else swap();
+        dlg.setAttribute('aria-label', t.getAttribute('data-caption'));
+        count.textContent = many ? 'Photo ' + (index + 1) + ' of ' + group.length : '';
+        gallery.hidden = !many;
+        Array.prototype.forEach.call(gallery.children, function (b, k) {
+          b.setAttribute('aria-current', k === index ? 'true' : 'false');
+          if (k === index && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        });
+      }
+
+      function open(t) {
+        var box = t.closest('.thumbs, .photo-list');
+        group = box ? Array.prototype.slice.call(box.querySelectorAll('[data-photo]')) : [t];
+        closing = false;
+        gallery.innerHTML = group.map(function (g, k) {
+          return '<button type="button" class="viewer__thumb" data-go="' + k + '" aria-label="Show photo ' + (k + 1) + ' of ' + group.length + '"><img src="' + g.getAttribute('data-photo') + '" alt=""></button>';
+        }).join('');
+        show(group.indexOf(t), false);
+        dlg.showModal();
+        $('viewer-close').focus({ preventScroll: true });
+        whenLoaded(function () {
+          if (!reduce.matches && img.animate) img.animate([{ transform: fromThumb(t), opacity: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: EASE });
+          requestAnimationFrame(function () { dlg.classList.add('viewer--shown'); });
+        });
+      }
+
+      function shut() {
+        if (closing || !dlg.open) return;
+        closing = true;
+        var start = img.style.transform || 'none';
+        img.style.transform = '';
+        dlg.classList.remove('viewer--shown', 'viewer--dragging');
+        dlg.style.removeProperty('--dim');
+        var t = current();
+        if (reduce.matches || !img.animate || !onPage(t)) { dlg.close(); return; }
+        var anim = img.animate([{ transform: start, opacity: 1 }, { transform: fromThumb(t), opacity: 0.6 }], { duration: 220, easing: EASE, fill: 'forwards' });
+        anim.onfinish = function () { dlg.close(); anim.cancel(); };
+      }
+
+      document.addEventListener('click', function (e) {
+        var t = e.target.closest('[data-photo]');
+        if (t) open(t);
+      });
+
+      gallery.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var b = e.target.closest('[data-go]');
+        if (b) show(Number(b.getAttribute('data-go')), true);
+      });
+      // Tap the photo, the close button or the darkened background to put it back
+      // Tap the darkened background (not the photo) to put it back
+      dlg.addEventListener('click', function (e) {
+        if (justSwiped) { justSwiped = false; return; }
+        if (e.target === img) return;
+        shut();
+      });
+
+      dlg.addEventListener('keydown', function (e) {
+        if (group.length < 2) return;
+        if (e.key === 'ArrowLeft') { e.preventDefault(); show(index - 1, true); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); show(index + 1, true); }
+      });
+
+      // Swipe: the photo follows your finger, then slides off and the next one slides in
+      var drag = null, justSwiped = false, sliding = false;
+      function slide(dir) { // dir 1 = next (photo leaves to the left), -1 = previous
+        if (reduce.matches || !img.animate) { img.style.transform = ''; show(index + dir, false); return; }
+        sliding = true;
+        var w = stage.clientWidth, from = img.style.transform || 'none';
+        img.style.transform = '';
+        var out = img.animate([{ transform: from }, { transform: 'translateX(' + (-dir * w) + 'px)' }], { duration: 180, easing: 'ease-in', fill: 'forwards' });
+        out.onfinish = function () {
+          show(index + dir, false);
+          whenLoaded(function () {
+            out.cancel();
+            var inn = img.animate([{ transform: 'translateX(' + (dir * w) + 'px)' }, { transform: 'none' }], { duration: 240, easing: EASE });
+            inn.onfinish = function () { sliding = false; };
+          });
+        };
+      }
+      function snapBack() {
+        var from = img.style.transform;
+        img.style.transform = '';
+        if (from && img.animate && !reduce.matches) img.animate([{ transform: from }, { transform: 'none' }], { duration: 200, easing: EASE });
+      }
+      // One gesture, three outcomes, decided by its first movement:
+      // sideways = next or previous photo, down from the top = close, otherwise scroll a tall photo
+      stage.addEventListener('pointerdown', function (e) {
+        justSwiped = false;
+        if (sliding || closing || !e.isPrimary || e.button > 0) return;
+        drag = { x: e.clientX, y: e.clientY, t: e.timeStamp, mode: null, id: e.pointerId, dx: 0, dy: 0, top: stage.scrollTop };
+      });
+      stage.addEventListener('pointermove', function (e) {
+        if (!drag || e.pointerId !== drag.id) return;
+        var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+        if (!drag.mode) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
+          if (Math.abs(dx) > Math.abs(dy)) drag.mode = group.length > 1 ? 'swipe' : 'none';
+          else drag.mode = dy > 0 && stage.scrollTop <= 0 ? 'dismiss' : 'scroll';
+          if (drag.mode === 'none') { drag = null; return; }
+          try { stage.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+          if (drag.mode === 'dismiss') dlg.classList.add('viewer--dragging');
+        }
+        drag.dx = dx; drag.dy = dy;
+        if (drag.mode === 'swipe') img.style.transform = 'translateX(' + dx + 'px)';
+        else if (drag.mode === 'scroll') stage.scrollTop = drag.top - dy;
+        else if (drag.mode === 'dismiss') {
+          var down = Math.max(0, dy), p = Math.min(1, down / (stage.clientHeight * 0.6));
+          img.style.transform = 'translate(' + dx * 0.5 + 'px,' + down + 'px) scale(' + (1 - p * 0.3) + ')';
+          dlg.style.setProperty('--dim', String(1 - p));
+        }
+      });
+      function endDrag(e) {
+        if (!drag || e.pointerId !== drag.id) return;
+        var d = drag; drag = null;
+        if (!d.mode) return;
+        justSwiped = true;
+        var ms = Math.max(1, e.timeStamp - d.t), ok = e.type === 'pointerup';
+        if (d.mode === 'swipe') {
+          var sp = Math.abs(d.dx) / ms;
+          if (ok && (Math.abs(d.dx) > stage.clientWidth * 0.2 || (sp > 0.5 && Math.abs(d.dx) > 30))) slide(d.dx < 0 ? 1 : -1);
+          else snapBack();
+        } else if (d.mode === 'dismiss') {
+          var vs = d.dy / ms;
+          if (ok && (d.dy > 120 || (vs > 0.5 && d.dy > 40))) { shut(); return; }
+          dlg.classList.remove('viewer--dragging');
+          dlg.style.removeProperty('--dim');
+          snapBack();
+        }
+      }
+      stage.addEventListener('pointerup', endDrag);
+      stage.addEventListener('pointercancel', endDrag);
+      img.addEventListener('dragstart', function (e) { e.preventDefault(); });
+
+      dlg.addEventListener('cancel', function (e) { e.preventDefault(); shut(); }); // Esc
+      dlg.addEventListener('close', function () {
+        dlg.classList.remove('viewer--shown');
+        img.removeAttribute('src');
+        var t = current();
+        if (onPage(t)) t.focus({ preventScroll: true });
+        group = []; closing = false;
+      });
+    })();
     var currentCase = 'BC-2026-004';
 
     function photoText(n) { return n === 0 ? 'No photos' : n === 1 ? '1 photo' : n + ' photos'; }
@@ -659,15 +880,21 @@
           content = '<div class="observation"><p class="reason-label">Reason recorded</p><p class="reason">' + esc(v.reason) + '</p></div>';
         } else {
           content = v.observations.map(function (o, j) {
+            // photos is either a count or a list of labels (used as alt text)
+            var labels = Array.isArray(o.photos) ? o.photos : null;
+            var n = labels ? labels.length : o.photos;
             var thumbs = '';
-            for (var k = 0; k < o.photos; k++) {
-              thumbs += '<button type="button" class="thumb" aria-label="Photo ' + (k + 1) + ' of ' + o.photos + ', recorded at ' + o.time + '"><img src="' + PHOTO + '" alt=""></button>';
+            for (var k = 0; k < n; k++) {
+              var cap = (labels ? labels[k] + ', photo ' : 'Photo ') + (k + 1) + ' of ' + n + ', recorded at ' + o.time;
+              thumbs += labels
+                ? '<button type="button" class="thumb" data-photo="' + PHOTO + '" data-caption="' + esc(cap) + '"><span class="visually-hidden">Expand photo: </span><img src="' + PHOTO + '" alt="' + esc(labels[k]) + '"></button>'
+                : '<button type="button" class="thumb" data-photo="' + PHOTO + '" data-caption="' + cap + '" aria-label="Expand photo ' + (k + 1) + ' of ' + n + ', recorded at ' + o.time + '"><img src="' + PHOTO + '" alt=""></button>';
             }
             return '<div class="observation">' +
               '<div class="observation__header"><h3 class="observation__title">' + esc(o.title) + '</h3>' +
-              '<p class="observation__meta">' + o.time + ' · ' + photoText(o.photos) + '</p></div>' +
+              '<p class="observation__meta">' + o.time + ' · ' + photoText(n) + '</p></div>' +
               '<p class="observation__notes">' + esc(o.notes) + '</p>' +
-              (o.photos ? '<div class="thumbs">' + thumbs + '</div>' : '') +
+              (n ? '<div class="thumbs">' + thumbs + '</div>' : '') +
               '</div>';
           }).join('');
         }
@@ -716,8 +943,8 @@
     }
 
     var CaseList = (function () {
-      var KEY = 'bc-prototype-cases-v2';
-      var DEFAULT = ['BC-2026-005', 'BC-2026-006', 'BC-2026-007'];
+      var KEY = 'bc-prototype-cases-v3';
+      var DEFAULT = [];
       var list;
       try { var raw = localStorage.getItem(KEY); list = raw ? JSON.parse(raw) : DEFAULT.slice(); } catch (e) { list = DEFAULT.slice(); }
       if (!Array.isArray(list)) list = DEFAULT.slice();
@@ -918,7 +1145,7 @@
         var list = $('photo-list');
         list.hidden = s.photos.length === 0;
         list.innerHTML = s.photos.map(function (src, i) {
-          return '<div class="photo-row"><img src="' + src + '" alt="Photo ' + (i + 1) + '"><p class="photo-row__name">Photo ' + (i + 1) + '</p><button type="button" class="link-button" data-remove-photo="' + i + '">Remove<span class="visually-hidden"> photo ' + (i + 1) + '</span></button></div>';
+          return '<div class="photo-row"><button type="button" class="thumb" data-photo="' + src + '" data-caption="Photo ' + (i + 1) + '" aria-label="Expand photo ' + (i + 1) + '"><img src="' + src + '" alt=""></button><p class="photo-row__name">Photo ' + (i + 1) + '</p><button type="button" class="link-button" data-remove-photo="' + i + '">Remove<span class="visually-hidden"> photo ' + (i + 1) + '</span></button></div>';
         }).join('');
       }
       $('photo-list').addEventListener('click', function (e) {
@@ -943,7 +1170,8 @@
         $('saved-list').innerHTML = s.obs.map(function (o) {
           var sid = 'obs-' + o.id;
           var thumbs = o.photos.map(function (src, i) {
-            return '<img src="' + src + '" alt="Photo ' + (i + 1) + ' of ' + o.photos.length + ', recorded at ' + o.time + '" style="width:60px;height:60px;object-fit:cover;display:block;">';
+            var cap = 'Photo ' + (i + 1) + ' of ' + o.photos.length + ', recorded at ' + o.time;
+            return '<button type="button" class="thumb" data-photo="' + src + '" data-caption="' + cap + '" aria-label="Expand ' + cap.charAt(0).toLowerCase() + cap.slice(1) + '"><img src="' + src + '" alt=""></button>';
           }).join('');
           var action = s.editingId === o.id
             ? '<span class="link-text-static">Editing</span>'
@@ -1088,7 +1316,8 @@
         list.hidden = obs.length === 0;
         list.innerHTML = obs.map(function (o) {
           var thumbs = o.photos.map(function (src, i) {
-            return '<img src="' + src + '" alt="Photo ' + (i + 1) + ' of ' + o.photos.length + ', recorded at ' + o.time + '" style="width:60px;height:60px;object-fit:cover;display:block;">';
+            var cap = 'Photo ' + (i + 1) + ' of ' + o.photos.length + ', recorded at ' + o.time;
+            return '<button type="button" class="thumb" data-photo="' + src + '" data-caption="' + cap + '" aria-label="Expand ' + cap.charAt(0).toLowerCase() + cap.slice(1) + '"><img src="' + src + '" alt=""></button>';
           }).join('');
           return '<div class="report-item">' +
             '<div class="report-item__header"><h2 class="report-item__title">' + esc(Site.fullTypes(o)) + '</h2>' +
